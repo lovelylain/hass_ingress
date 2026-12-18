@@ -276,7 +276,7 @@ document.querySelector("ha-panel-ingress").setProperties({{panel: {{
             and (clen := int(clen)) <= MAX_SIMPLE_REQUEST_SIZE
         ):
             data = await data.read()
-        if request.query_string:
+        if request.url.raw_query_string:
             url = URL.build(
                 scheme=url.scheme,
                 user=url.raw_user,
@@ -284,7 +284,7 @@ document.querySelector("ha-panel-ingress").setProperties({{panel: {{
                 host=url.raw_host,
                 port=url.port,
                 path=url.raw_path,
-                query_string=request.query_string,
+                query_string=request.url.raw_query_string,
                 encoded=True,
             )
         async with self._websession.request(
