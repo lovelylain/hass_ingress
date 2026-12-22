@@ -564,8 +564,8 @@ ingress:
       - mode: body
         path: ^/cgi-bin/luci(?:/.*)?$
         name: ^text/html$
-        match: class="brand" href="/"
-        replace: class="brand" href="$http_x_ingress_path/cgi-bin/luci/"
+        match: href="/"
+        replace: href="$http_x_ingress_path/cgi-bin/luci/"
       # Return to the panel after a reboot or firmware upgrade.
       - mode: body
         path: ^/luci-static/resources/ui\.js$
