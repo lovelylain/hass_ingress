@@ -178,6 +178,8 @@ ingress:
       http-auth-user: !secret openwrt_user
       http-auth-pass: !secret openwrt_auth
     # "fix" absolute URLs by rewriting the response body
+    # recent OpenWrt versions need more rules, see the full example:
+    # https://github.com/lovelylain/hass_ingress/blob/main/addons-for-docker-installation.md#openwrt
     rewrite:
       # for HTML response
       - mode: body

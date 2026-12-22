@@ -536,10 +536,12 @@ ingress:
     rewrite:
       # for HTML response
       - mode: body
+        name: ^(?:text/(?:html|css)|.*javascript)
         match: /(luci-static|cgi-bin)/
         replace: $http_x_ingress_path/\1/
       # for JS init code
       - mode: body
+        name: ^(?:text/(?:html|css)|.*javascript)
         match: \\/(luci-static|cgi-bin|ubus)\\/
         replace: $http_x_ingress_path\/\1\/
       # for login response
@@ -549,16 +551,30 @@ ingress:
         replace: $http_x_ingress_path/cgi-bin/
       # Preserve router filesystem paths; keep this after the URL rewrites.
       - mode: body
-        path: ^/luci-static/resources/(?:luci\.js|view/status/index\.js)$
-        match: (?:L|this)\.resource\(\s*(['"])(preload|view/status/include)\1\s*\)
+        path: ^/luci-static/resources/(?:luci|view/status/index|view/system/leds|view/dashboard/lib/widgets|statistics/rrdtool)\.js$
+        match: (?:L|this)\.resource\(\s*(['"])(preload|view/status/include|view/system/led-trigger|view/dashboard/include|statistics/rrdtool/definitions)\1\s*\)
         replace: "'/luci-static/resources/\\2'"
       # Refresh cached scripts, including through a CDN.
       - mode: body
         path: ^/cgi-bin/luci(?:/.*)?$
         name: ^text/html$
         match: (/luci\.js\?v=[^"'<>\s]+)(?=["'])
-        replace: \1-ingress-fs1
+        replace: \1-ingress-fs2
+      # Keep the hostname link in the header inside the panel.
+      - mode: body
+        path: ^/cgi-bin/luci(?:/.*)?$
+        name: ^text/html$
+        match: class="brand" href="/"
+        replace: class="brand" href="$http_x_ingress_path/cgi-bin/luci/"
+      # Return to the panel after a reboot or firmware upgrade.
+      - mode: body
+        path: ^/luci-static/resources/ui\.js$
+        match: "'\\$1/'"
+        replace: "'$1$http_x_ingress_path/cgi-bin/luci/'"
 ```
 
-The filesystem rule prevents an empty Overview; the final rule refreshes cached
-scripts. Tested with OpenWrt 25.12.5 and LuCI `26.187.49110~99464ec`.
+The first two rules are limited to HTML, CSS and JS so that router data, such as
+cron jobs, is never rewritten. The filesystem rule prevents an empty Overview and
+missing LED triggers. If you change a rule that affects scripts, also change the
+`-ingress-fs2` suffix so that browsers load the new files. The patterns were
+checked against the LuCI 24.10 and 25.12 sources.
