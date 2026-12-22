@@ -50,6 +50,7 @@ RESPONSE_HEADERS_FILTER = {
 
 MAX_SIMPLE_REQUEST_SIZE = 4194000
 MAX_SIMPLE_RESPONSE_SIZE = 4194000
+MAX_WS_MSG_SIZE = 16 * 1024 * 1024
 MIN_COMPRESSED_SIZE = 128
 
 DISABLED_TIMEOUT = aiohttp.ClientTimeout(total=None)
@@ -238,7 +239,9 @@ document.querySelector("ha-panel-ingress").setProperties({{panel: {{
         else:
             req_protocols = ()
 
-        ws_server = web.WebSocketResponse(protocols=req_protocols, autoclose=False, autoping=False)
+        ws_server = web.WebSocketResponse(
+            protocols=req_protocols, autoclose=False, autoping=False, max_msg_size=MAX_WS_MSG_SIZE
+        )
         await ws_server.prepare(request)
 
         # Support GET query
@@ -253,6 +256,7 @@ document.querySelector("ha-panel-ingress").setProperties({{panel: {{
             protocols=req_protocols,
             autoclose=False,
             autoping=False,
+            max_msg_size=MAX_WS_MSG_SIZE,
         ) as ws_client:
             # Proxy requests
             ws_client = cast(web.WebSocketResponse, ws_client)
