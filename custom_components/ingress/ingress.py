@@ -245,8 +245,7 @@ document.querySelector("ha-panel-ingress").setProperties({{panel: {{
         await ws_server.prepare(request)
 
         # Support GET query
-        if request.query_string:
-            url = url.with_query(request.query_string)
+        url = _with_query(url, request)
 
         # Start proxy
         async with self._websession.ws_connect(
@@ -280,17 +279,7 @@ document.querySelector("ha-panel-ingress").setProperties({{panel: {{
             and (clen := int(clen)) <= MAX_SIMPLE_REQUEST_SIZE
         ):
             data = await data.read()
-        if request.url.raw_query_string:
-            url = URL.build(
-                scheme=url.scheme,
-                user=url.raw_user,
-                password=url.raw_password,
-                host=url.raw_host,
-                port=url.port,
-                path=url.raw_path,
-                query_string=request.url.raw_query_string,
-                encoded=True,
-            )
+        url = _with_query(url, request)
         async with self._websession.request(
             request.method,
             url,
@@ -399,6 +388,22 @@ def _create_url(cfg: "IngressCfg", path: str) -> URL:
     if not url.path.startswith(base_path):
         raise web.HTTPBadRequest
     return url
+
+
+def _with_query(url: URL, request: web.Request) -> URL:
+    """Forward the query string as received, without decoding or re-encoding it."""
+    if not request.url.raw_query_string:
+        return url
+    return URL.build(
+        scheme=url.scheme,
+        user=url.raw_user,
+        password=url.raw_password,
+        host=url.raw_host,
+        port=url.port,
+        path=url.raw_path,
+        query_string=request.url.raw_query_string,
+        encoded=True,
+    )
 
 
 @lru_cache(maxsize=32)
