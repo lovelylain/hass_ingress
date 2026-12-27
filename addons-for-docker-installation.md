@@ -426,7 +426,11 @@ ingress:
 
 Edit `./docker-compose.yml`, then run `docker compose up -d`.
 
-To skip the Portainer login page, create an access token in Portainer (My account > Access tokens) and put it in `./homeassistant/secrets.yaml` as `portainer_api_key`. Ingress sends it as the `X-API-Key` header on every request. Anyone who can open this panel gets the token owner's rights in Portainer, so keep `require_admin: true`. Portainer's Logout button no longer works inside the panel: reloading the page logs you back in. Direct access to Portainer still requires a login.
+To skip the Portainer login page, create an access token in Portainer (My account > Access tokens) and put it in `./homeassistant/secrets.yaml` as `portainer_api_key`. Ingress sends it as the `X-API-Key` header on every request. Anyone who can access the panel receives the token owner's Portainer privileges.
+
+Keep `require_admin: true` to restrict proxy access to Home Assistant administrators.
+
+Portainer's Logout button no longer works inside the panel: reloading the page logs you back in. Direct access to Portainer still requires a login.
 
 Edit `./homeassistant/configuration.yaml` then reload `INGRESS`.
 

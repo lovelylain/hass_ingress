@@ -67,7 +67,7 @@ After installing the integration, restart Home Assistant once, then:
 4. Enter a panel identifier, its name, and its URL. For example, for a
    Node-RED server listening at `http://127.0.0.1:45180`, use identifier `nodered`,
    title `Node-RED`, and that URL. Use your own server's address as reachable from
-   Home Assistant. Choose an icon and administrator-only sidebar visibility if needed.
+   Home Assistant. Choose an icon and enable **Administrators only** if needed.
 5. Save. The panel appears without restarting Home Assistant.
 
 On Home Assistant 2025.8 and newer, each ingress appears on its own integration
@@ -132,9 +132,8 @@ Later mode switches reuse the saved UI panels rather than importing YAML again.
 
 Values referenced with `!secret` are copied as resolved values, rather than secret
 references, into Home Assistant's stored configuration. Header values and static
-tokens are masked in the forms. An administrator-only sidebar entry controls
-sidebar visibility. A static token creates a public access link that bypasses
-Home Assistant login; leave it empty unless you need that behavior.
+tokens are masked in the forms. See [Access control](#access-control)
+before enabling administrator access or creating a static token.
 
 ### YAML configuration
 
@@ -207,7 +206,7 @@ After you modify the Ingress configuration, you can go to `developer-tools` page
     - **title**: string (optional) Friendly title for the panel in the sidebar. Leave unset or empty to hide the sidebar entry.
     - **show_in_sidebar**: boolean (optional, default: true) Set to false to register the panel without a sidebar entry; the title is kept as the panel header.
     - **icon**: [icon](https://www.home-assistant.io/docs/configuration/customizing-devices/#icon) (optional) Icon for entry.
-    - **require_admin**: boolean (optional, default: false) If admin access is required to see this iframe.
+    - **require_admin**: boolean (optional, default: false) Restrict sidebar visibility to administrators. For `ingress` and `subapp`, also enforce [administrator access](#access-control) on the server.
     - **work_mode**: string (oneof `ingress` `subapp` `iframe` `auth` `hassio` `custom`, default: ingress)
       - ingress: Ingress function similar to [Hass.io Ingress](https://www.home-assistant.io/blog/2019/04/15/hassio-ingress/).
       - iframe: Sidebar function similar to [Webpage dashboard](https://www.home-assistant.io/dashboards/dashboards/#webpage-dashboard).
@@ -244,7 +243,7 @@ After you modify the Ingress configuration, you can go to `developer-tools` page
       - **replace**: string (REQUIRED) Python Replacement for the matched RegEx, use `\1`, `\2` to reference capture groups. `$http_x_ingress_path` in this option will be replaced with `/api/ingress/{name}`.
     - **expire_time**: integer (optional, default: 3600) Hass ingress generates a token for each panel, which is used to access the panel. This option is used to specify the token validity period.
     - **cookie_name**: string (optional, default: ingress_token) Hass ingress uses cookies to pass tokens, if the cookie name conflicts with the backend service, you can use other value through this option.
-    - **static_token**: string (optional, default empty) You provide the token instead of dynamically generating one, so you can obtain access links (`/api/ingress/t-{static_token}/`) that never expire. For example set static_token=`a-secret-token-value`, you can access the backend service without login HA through `/api/ingress/t-a-secret-token-value/`.
+    - **static_token**: string (optional, default empty) Set a persistent [access link](#static-token). Administrator restrictions still apply to proxied applications.
 
 _Notice: Not all backend services can be proxied by ingress, it must use relative paths or use `X-Ingress-Path` http header to generate correct absolute paths. For unsupported backend services, you can try `work_mode: auth` to work with another domain reverse proxied by nginx, or use nginx's sub_filter to fix the absolute paths in the response._
 
@@ -277,9 +276,28 @@ ingress:
 
 You can directly visit tabs mode nodered through `/tabs/_/nodered`, or dashboard mode through `/tabs/nodered`.
 
+## Access control
+
+Set `require_admin: true` to restrict sidebar visibility to administrators.
+In `ingress` and `subapp` modes, the proxy also requires a valid Home Assistant
+session for an active administrator. It checks each HTTP request and each
+WebSocket connection attempt, including direct links. Authenticated users
+without permission receive HTTP 403. Existing streams and WebSockets stay open.
+
+A proxied application inherits this restriction from any ancestor, including
+a `custom` panel. Setting `require_admin: false` on a child cannot override it.
+
+For `auth`, `iframe`, `hassio` and `custom` panels, the setting only controls
+sidebar visibility for the panel itself. Protect direct access to the
+underlying service separately.
+
 ## Static Token
 
-With static token feature, you can access the backend service without login HA through `/api/ingress/t-{static_token}/`.
+A static token creates a persistent link at `/api/ingress/t-{static_token}/`.
+Anyone with the link can access an unrestricted service without logging in.
+For a restricted `ingress` or `subapp`, the link also requires a valid
+administrator session. To keep a webhook public, configure it outside any
+restricted hierarchy and limit the service to the intended webhook routes.
 
 ```yaml
 ingress:
