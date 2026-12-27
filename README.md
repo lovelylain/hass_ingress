@@ -286,6 +286,7 @@ without permission receive HTTP 403. Existing streams and WebSockets stay open.
 
 A proxied application inherits this restriction from any ancestor, including
 a `custom` panel. Setting `require_admin: false` on a child cannot override it.
+Restricting a child does not restrict its parent or siblings.
 
 For `auth`, `iframe`, `hassio` and `custom` panels, the setting only controls
 sidebar visibility for the panel itself. Protect direct access to the

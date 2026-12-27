@@ -163,18 +163,20 @@ document.querySelector("ha-panel-ingress").setProperties({{panel: {{
 """
         return web.Response(text=html, content_type="text/html")
 
-    async def _authorize_admin(self, user: "UserInfo | None") -> bool:
-        """Return False for missing authentication and reject insufficient privileges."""
+    async def _authorize_admin(self, user: "UserInfo | None", *, required: bool) -> bool:
+        """Only deny the parent when it requires administrator access itself."""
         if not user:
             return False
         account = await self._hass.auth.async_get_user(user["id"])
         if not account or not account.is_active:
-            raise web.HTTPForbidden
+            if required:
+                raise web.HTTPForbidden
+            return False
         if not valid_ha_session(self._hass, user):
             return False
-        if not account.is_admin:
+        if required and not account.is_admin:
             raise web.HTTPForbidden
-        return True
+        return account.is_admin
 
     async def _handle(
         self, request: web.Request, name: str, path: str
@@ -195,9 +197,14 @@ document.querySelector("ha-panel-ingress").setProperties({{panel: {{
         target = cfg or self._config.get(name)
         user: UserInfo | None = None
         session = request.cookies.get(self._config.user_cookie_name(), "")
-        if target and target.require_admin:
+        is_admin = False
+        if target and (
+            target.require_admin or (initialize and any(c.require_admin for c in target.sub_apps))
+        ):
             user = self._config.check_user_token(session, refresh=False)
-            if not await self._authorize_admin(user):
+            is_admin = await self._authorize_admin(user, required=target.require_admin)
+        if target and target.require_admin:
+            if not is_admin:
                 cfg = None
             if cfg:
                 self._config.refresh_user_token(session)
@@ -216,11 +223,14 @@ document.querySelector("ha-panel-ingress").setProperties({{panel: {{
             resp = web.HTTPFound(url + path)
             # set self cookie
             resp.set_cookie(cfg.cookie_name, token, path=url, httponly=True)
-            # set subapp's cookies
-            for cfg in cfg.sub_apps:
+            # Opening a public parent must not grant access to restricted children.
+            for child in cfg.sub_apps:
+                if child.require_admin and not is_admin:
+                    continue
                 resp.headers.add(
                     hdrs.SET_COOKIE,
-                    f"{cfg.cookie_name}={cfg.token['value']}; HttpOnly; Path={API_BASE}/{cfg.name}/",
+                    f"{child.cookie_name}={child.token['value']}; HttpOnly; "
+                    f"Path={API_BASE}/{child.name}/",
                 )
             raise resp
 

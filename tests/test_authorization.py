@@ -278,3 +278,43 @@ async def test_unrestricted_dynamic_session(hass, proxy):
             )
             assert response.status == expected
     assert hits == ["/"]
+
+
+@pytest.mark.parametrize("role", ["anonymous", "reader", "admin"])
+@pytest.mark.parametrize("name", ["public", "private", "static"])
+async def test_initial_cookies(hass, proxy, name, role):
+    client, store, user, session, hits = proxy
+    if role == "admin":
+        await hass.auth.async_update_user(user, group_ids=[GROUP_ID_ADMIN])
+    auth = {} if role == "anonymous" else {"ha_ingress_session": session}
+    token = store.get(name).token["value"]
+    with patch.object(hass.auth, "async_get_user", wraps=hass.auth.async_get_user) as lookup:
+        response = await client.get(f"/api/ingress/{token}/", cookies=auth, allow_redirects=False)
+        assert lookup.await_count == int(role != "anonymous")
+    assert not hits
+    if name != "public" and role != "admin":
+        assert response.status == (302 if role == "anonymous" else 403)
+        assert not response.cookies
+        return
+    assert response.status == 302
+    assert response.headers["Location"] == f"/api/ingress/{name}/"
+    headers = response.headers.getall("Set-Cookie")
+    assert any(f"Path=/api/ingress/{name}/" in header for header in headers)
+    if name == "public":
+        assert any("Path=/api/ingress/shared/" in header for header in headers)
+        assert any("Path=/api/ingress/child/" in header for header in headers) == (role == "admin")
+    if name == "private":
+        assert any("Path=/api/ingress/nested/" in header for header in headers)
+
+
+async def test_child_without_cookie(hass, proxy):
+    client, _, user, session, hits = proxy
+    auth = {"ha_ingress_session": session}
+    url = "/api/ingress/child/"
+    response = await client.get(url, cookies=auth, allow_redirects=False)
+    assert response.status == 403
+    await hass.auth.async_update_user(user, group_ids=[GROUP_ID_ADMIN])
+    response = await client.get(url, cookies=auth, allow_redirects=False)
+    assert response.status == 302
+    assert response.headers["Location"].startswith("/public/child?")
+    assert not hits
