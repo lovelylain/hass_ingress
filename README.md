@@ -181,19 +181,19 @@ ingress:
     # recent OpenWrt versions need more rules, see the full example:
     # https://github.com/lovelylain/hass_ingress/blob/main/addons-for-docker-installation.md#openwrt
     rewrite:
-      # for HTML response
+      # targets the headers
+      - mode: header
+        name: "(Location|Set-Cookie)"
+        match: /(luci-static|cgi-bin)/
+        replace: $http_x_ingress_path/\1/
+      # targets the HTML
       - mode: body
         match: /(luci-static|cgi-bin)/
         replace: $http_x_ingress_path/\1/
-      # for JS init code
+      # targets JS, extra `\` compared to HTML
       - mode: body
         match: \\/(luci-static|cgi-bin|ubus)\\/
         replace: $http_x_ingress_path\/\1\/
-      # for login response
-      - mode: header
-        name: "(Location|Set-Cookie)"
-        match: /cgi-bin/
-        replace: $http_x_ingress_path/cgi-bin/
 ```
 
 After you modify the Ingress configuration, you can go to `developer-tools` page and click `INGRESS` to reload without restarting HA.
