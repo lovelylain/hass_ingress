@@ -1,1 +1,1 @@
-pytest-homeassistant==2026.11.0
+pytest-homeassistant[bluetooth]==2026.11.0
