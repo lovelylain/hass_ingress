@@ -49,6 +49,7 @@ class IngressCfg:
     _cookie_name_re = None
     enable_compress = False
     expire_time = 3600
+    require_admin = False
     static_token = ""
     rewrites: list[RewriteCfg] = []
     sub_apps: list["IngressCfg"] = []

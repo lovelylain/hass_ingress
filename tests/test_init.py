@@ -262,3 +262,31 @@ async def test_migrates_first_trial_panels_once_without_mutating_values(hass):
     assert hidden.title == "hidden" and not hidden.data["show_in_sidebar"]
     assert await async_migrate_entry(hass, entry)
     assert len(entry.subentries) == 2
+
+
+@pytest.mark.parametrize("reverse", [False, True])
+async def test_inherited_restrictions(hass, reverse):
+    """Resolve the whole chain on each load without changing declared values."""
+    from custom_components.ingress import _parse_config
+
+    url = "http://example.org"
+    panels = {
+        "root": {"url": url, "work_mode": "custom", "require_admin": True},
+        "app": {"url": url, "parent": "root", "require_admin": False},
+        "api": {"url": url, "parent": "app", "work_mode": "subapp"},
+        "private": {"url": url, "parent": "root", "require_admin": True},
+        "other": {"url": url},
+        "missing": {"url": url, "parent": "gone"},
+        "a": {"url": url, "parent": "b"},
+        "b": {"url": url, "parent": "a"},
+    }
+    if reverse:
+        panels = dict(reversed(panels.items()))
+    config = CONFIG_SCHEMA({DOMAIN: panels})
+    for restricted in (True, False):
+        config[DOMAIN]["root"]["require_admin"] = restricted
+        routes, _ = _parse_config(hass, config)
+        assert {cfg.name: cfg.require_admin for cfg in routes} == {
+            "app": restricted, "api": restricted, "private": True, "other": False
+        }
+        assert not config[DOMAIN]["app"]["require_admin"]

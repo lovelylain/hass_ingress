@@ -283,16 +283,10 @@ With static token feature, you can access the backend service without login HA t
 
 ```yaml
 ingress:
-  ttyd: # you can access ttyd with /api/ingress/t-secret-token-value-for-ttyd/ without login.
+  nodered_webhook:
     work_mode: ingress
-    title: Terminal
-    url:
-    static_token: secret-token-value-for-ttyd
-  nodered_webhook: # you can access ttyd with /api/ingress/t-secret-token-value-for-nodered_webhook/ without login.
-    parent: nodered
-    work_mode: ingress
-    url:
-    static_token: secret-token-value-for-nodered_webhook
+    url: !secret nodered_webhook_url
+    static_token: !secret nodered_webhook_token
 ```
 
 ## User Info

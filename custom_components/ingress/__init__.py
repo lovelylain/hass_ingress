@@ -172,7 +172,7 @@ async def async_reload_entry(hass: "HomeAssistant", entry: "ConfigEntry") -> Non
     await hass.config_entries.async_reload(entry.entry_id)
 
 
-def _active_panels(panels):
+def _active_panels(panels, *, restrictions=None):
     """Exclude broken parent chains before creating any routes or tokens."""
     unavailable = {}
     for slug, panel in panels.items():
@@ -184,6 +184,11 @@ def _active_panels(panels):
                 break
             seen.add(parent)
             parent = panels[parent].get(const.CONF_PARENT)
+        if restrictions is not None and slug not in unavailable:
+            # Include ancestors without proxy routes, such as custom panels.
+            restrictions[slug] = any(
+                panels[name].get(panel_custom.CONF_REQUIRE_ADMIN, False) for name in seen
+            )
     return {slug: panel for slug, panel in panels.items() if slug not in unavailable}, unavailable
 
 
@@ -363,7 +368,11 @@ def _parse_config(
     ingresses, children = {}, []
     placeholder = "$http_x_ingress_path"
     entrypoint = f"{URL_BASE}/entrypoint.js?v={VERSION}"
-    for name, data in config.get(DOMAIN, {}).items():
+    restrictions = {}
+    active, unavailable = _active_panels(config.get(DOMAIN, {}), restrictions=restrictions)
+    for slug, parent in unavailable.items():
+        _LOGGER.error("Skipping ingress %s with missing or circular parent %s", slug, parent)
+    for name, data in active.items():
         ssl_policy = tls_context(data)
         cfg: dict[str, Any]
         ingress_cfg = None
@@ -404,7 +413,7 @@ def _parse_config(
                                 placeholder, ingress_path
                             )
                             rewrites.append(RewriteCfg(**item))
-                    ingress_cfg.update(rewrites=rewrites)
+                    ingress_cfg.update(rewrites=rewrites, require_admin=restrictions[name])
             ingress_cfg = IngressCfg(**ingress_cfg)
             cfgs.append(ingress_cfg)
             # init frontend config
