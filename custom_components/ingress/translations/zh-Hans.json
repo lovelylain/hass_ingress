@@ -78,13 +78,13 @@
         "reconfigure": {
           "data": {
             "icon": "侧边栏图标",
-            "require_admin": "仅管理员可见",
+            "require_admin": "仅限管理员",
             "show_in_sidebar": "在侧边栏显示",
             "title": "面板名称",
             "url": "主 URL 或加载项 slug"
           },
           "data_description": {
-            "require_admin": "仅控制侧边栏可见性，不会增加后端鉴权。",
+            "require_admin": "限制侧边栏可见性。即使使用静态令牌，ingress 和 subapp 模式也仅限管理员。代理的子应用会继承此限制。",
             "url": "动态 URL 以该地址作为默认值。代理模式接受“主机:端口”；iframe 与自定义模式也接受 / 开头的相对路径。"
           },
           "description": "面板标识：{slug}，该标识不可修改。\n\n输入面板地址与侧边栏信息。展开“高级”可配置子面板、鉴权、动态 URL、请求头和有序的响应重写规则。清空可选字段即可删除该设置。请求头值与静态令牌保存在 Home Assistant 配置条目中；静态令牌在修改前长期有效。",
@@ -120,14 +120,14 @@
         "user": {
           "data": {
             "icon": "侧边栏图标",
-            "require_admin": "仅管理员可见",
+            "require_admin": "仅限管理员",
             "show_in_sidebar": "在侧边栏显示",
             "slug": "面板标识",
             "title": "面板名称",
             "url": "主 URL 或加载项 slug"
           },
           "data_description": {
-            "require_admin": "仅控制侧边栏可见性，不会增加后端鉴权。",
+            "require_admin": "限制侧边栏可见性。即使使用静态令牌，ingress 和 subapp 模式也仅限管理员。代理的子应用会继承此限制。",
             "url": "动态 URL 以该地址作为默认值。代理模式接受“主机:端口”；iframe 与自定义模式也接受 / 开头的相对路径。"
           },
           "description": "输入面板地址与侧边栏信息。展开“高级”可配置子面板、鉴权、动态 URL、请求头和有序的响应重写规则。清空可选字段即可删除该设置。请求头值与静态令牌保存在 Home Assistant 配置条目中；静态令牌在修改前长期有效。",
@@ -187,14 +187,14 @@
       "add": {
         "data": {
           "icon": "侧边栏图标",
-          "require_admin": "仅管理员可见",
+          "require_admin": "仅限管理员",
           "show_in_sidebar": "在侧边栏显示",
           "slug": "面板标识",
           "title": "面板名称",
           "url": "主 URL 或加载项 slug"
         },
         "data_description": {
-          "require_admin": "仅控制侧边栏可见性，不会增加后端鉴权。",
+          "require_admin": "限制侧边栏可见性。即使使用静态令牌，ingress 和 subapp 模式也仅限管理员。代理的子应用会继承此限制。",
           "url": "动态 URL 以该地址作为默认值。代理模式接受“主机:端口”；iframe 与自定义模式也接受 / 开头的相对路径。"
         },
         "description": "输入面板地址与侧边栏信息。展开“高级”可配置子面板、鉴权、动态 URL、请求头和有序的响应重写规则。清空可选字段即可删除该设置。请求头值与静态令牌保存在 Home Assistant 配置条目中；静态令牌在修改前长期有效。",
@@ -237,13 +237,13 @@
       "edit": {
         "data": {
           "icon": "侧边栏图标",
-          "require_admin": "仅管理员可见",
+          "require_admin": "仅限管理员",
           "show_in_sidebar": "在侧边栏显示",
           "title": "面板名称",
           "url": "主 URL 或加载项 slug"
         },
         "data_description": {
-          "require_admin": "仅控制侧边栏可见性，不会增加后端鉴权。",
+          "require_admin": "限制侧边栏可见性。即使使用静态令牌，ingress 和 subapp 模式也仅限管理员。代理的子应用会继承此限制。",
           "url": "动态 URL 以该地址作为默认值。代理模式接受“主机:端口”；iframe 与自定义模式也接受 / 开头的相对路径。"
         },
         "description": "面板标识：{slug}，该标识不可修改。\n\n输入面板地址与侧边栏信息。展开“高级”可配置子面板、鉴权、动态 URL、请求头和有序的响应重写规则。清空可选字段即可删除该设置。请求头值与静态令牌保存在 Home Assistant 配置条目中；静态令牌在修改前长期有效。",

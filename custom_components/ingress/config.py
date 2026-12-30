@@ -23,6 +23,17 @@ if TYPE_CHECKING:
         id: str
         name: str | None
         username: str | None
+        refresh_token_id: str | None
+
+
+def valid_ha_session(hass: "HomeAssistant", user: "UserInfo") -> bool:
+    """Check the originating login without storing the HA refresh token itself."""
+    token_id = user["refresh_token_id"]
+    token = hass.auth.async_get_refresh_token(token_id) if token_id else None
+    if not token or token.user.id != user["id"]:
+        return False
+    expires = getattr(token, "expire_at", None)
+    return expires is None or expires > time.time()
 
 
 class RewriteCfg:
@@ -49,6 +60,7 @@ class IngressCfg:
     _cookie_name_re = None
     enable_compress = False
     expire_time = 3600
+    require_admin = False
     static_token = ""
     rewrites: list[RewriteCfg] = []
     sub_apps: list["IngressCfg"] = []
@@ -139,7 +151,7 @@ class IngressStore:
         self._user_tokens[token] = {"user_info": user_info, "expire": now + USER_TOKEN_VALIDITY}
         return token
 
-    def check_user_token(self, token: str) -> "UserInfo | None":
+    def check_user_token(self, token: str, *, refresh: bool = True) -> "UserInfo | None":
         """Check if a token is valid and return associated user info."""
         entry = self._user_tokens.get(token)
         if not entry:
@@ -149,9 +161,12 @@ class IngressStore:
             # Token expired, remove it
             self._user_tokens.pop(token, None)
             return None
-        # Refresh expiration
-        entry["expire"] = now + USER_TOKEN_VALIDITY
+        if refresh:
+            self.refresh_user_token(token)
         return entry["user_info"]
+
+    def refresh_user_token(self, token: str) -> None:
+        self._user_tokens[token]["expire"] = int(time.time()) + USER_TOKEN_VALIDITY
 
     def user_cookie_name(self) -> str:
         return USER_TOKEN_COOKIE_NAME

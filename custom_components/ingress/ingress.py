@@ -12,6 +12,7 @@ from typing import TYPE_CHECKING, cast
 from urllib.parse import urlencode, quote
 from yarl import URL
 
+from .config import valid_ha_session
 from .const import DOMAIN, LOGGER as _LOGGER, API_BASE, URL_BASE, WorkMode, UIMode, RewriteMode
 
 if TYPE_CHECKING:
@@ -162,43 +163,80 @@ document.querySelector("ha-panel-ingress").setProperties({{panel: {{
 """
         return web.Response(text=html, content_type="text/html")
 
+    async def _authorize_admin(self, user: "UserInfo | None", *, required: bool) -> bool:
+        """Only deny the parent when it requires administrator access itself."""
+        if not user:
+            return False
+        account = await self._hass.auth.async_get_user(user["id"])
+        if not account or not account.is_active:
+            if required:
+                raise web.HTTPForbidden
+            return False
+        if not valid_ha_session(self._hass, user):
+            return False
+        if required and not account.is_admin:
+            raise web.HTTPForbidden
+        return account.is_admin
+
     async def _handle(
         self, request: web.Request, name: str, path: str
     ) -> web.Response | web.StreamResponse | web.WebSocketResponse:
         if name == "_" and path == "auth":
             return await self._handle_auth(request)
 
-        cfg, token = self._config.check_token(self._hass, name)
-        if cfg and request.method in METH_ALLOW_REDIRECT:
-            # only redirect when get or head method
+        cfg, _ = self._config.check_token(self._hass, name, refresh=False)
+        by_token = cfg is not None
+        initialize = by_token and request.method in METH_ALLOW_REDIRECT
+        if not cfg:
+            cookie = request.cookies.get(self._config.cookie_name(name), "")
+            cfg = self._config.check_token(self._hass, cookie, False)[0]
+            if cfg and cfg.name != name:
+                cfg = None
+
+        # A restricted child may have no cookie when its parent is public.
+        target = cfg or self._config.get(name)
+        user: UserInfo | None = None
+        session = request.cookies.get(self._config.user_cookie_name(), "")
+        is_admin = False
+        if target and (
+            target.require_admin or (initialize and any(c.require_admin for c in target.sub_apps))
+        ):
+            user = self._config.check_user_token(session, refresh=False)
+            is_admin = await self._authorize_admin(user, required=target.require_admin)
+        if target and target.require_admin:
+            if not is_admin:
+                cfg = None
+            if cfg:
+                self._config.refresh_user_token(session)
+            elif _is_websocket(request):
+                raise web.HTTPUnauthorized
+        elif cfg and cfg.mode in INGRESS_MODES and not initialize:
+            user = self._config.check_user_token(session)
+            if not user and not cfg.static_token:
+                cfg = None
+
+        if cfg and by_token:
+            cfg, token = self._config.check_token(self._hass, name)
+        if cfg and initialize:
             url = f"{API_BASE}/{cfg.name}/"
             path = quote(path) + (f"?{request.query_string}" if request.query_string else "")
             resp = web.HTTPFound(url + path)
             # set self cookie
             resp.set_cookie(cfg.cookie_name, token, path=url, httponly=True)
-            # set subapp's cookies
-            for cfg in cfg.sub_apps:
+            # Opening a public parent must not grant access to restricted children.
+            for child in cfg.sub_apps:
+                if child.require_admin and not is_admin:
+                    continue
                 resp.headers.add(
                     hdrs.SET_COOKIE,
-                    f"{cfg.cookie_name}={cfg.token['value']}; HttpOnly; Path={API_BASE}/{cfg.name}/",
+                    f"{child.cookie_name}={child.token['value']}; HttpOnly; "
+                    f"Path={API_BASE}/{child.name}/",
                 )
             raise resp
 
-        if not cfg:
-            token = request.cookies.get(self._config.cookie_name(name), "")
-            cfg = self._config.check_token(self._hass, token, False)[0]
-
-        user: UserInfo | None = None
-        if cfg and cfg.mode in INGRESS_MODES:
-            user = self._config.check_user_token(
-                request.cookies.get(self._config.user_cookie_name(), "")
-            )
-            if not user and not cfg.static_token:
-                cfg = None
-
         if not cfg or cfg.mode not in INGRESS_MODES:
-            # cookie invalid, try redirect to entry
-            if cfg := cfg or self._config.get(name):
+            # Redirect to the panel without exposing a token in the URL.
+            if cfg := target:
                 path = quote(path) + (f"?{request.query_string}" if request.query_string else "")
                 if cfg.mode == WorkMode.AUTH:
                     if (resp := await self._handle_redirect(cfg, path)) is not None:
